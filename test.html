@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>MEDMECS Billing Reconciler</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:        #07111e;
+  --bg2:       #0a1e30;
+  --accent:    #00c8e0;
+  --accent2:   #0097a7;
+  --glow:      rgba(0,200,224,0.14);
+  --glass:     rgba(255,255,255,0.04);
+  --glass2:    rgba(255,255,255,0.08);
+  --border:    rgba(255,255,255,0.08);
+  --border2:   rgba(255,255,255,0.14);
+  --txt:       #e0f2f8;
+  --txt2:      #6fa8bf;
+  --txt3:      #3a657a;
+  --warn:      #ffab40; --warn-bg:rgba(255,171,64,0.07);   --warn-bd:rgba(255,171,64,0.28);
+  --danger:    #ff5252; --danger-bg:rgba(255,82,82,0.07);  --danger-bd:rgba(255,82,82,0.28);
+  --success:   #00e676; --success-bg:rgba(0,230,118,0.07); --success-bd:rgba(0,230,118,0.28);
+  --purple:    #ce93d8; --purple-bg:rgba(206,147,216,0.07);--purple-bd:rgba(206,147,216,0.28);
+  --r:14px; --rs:8px;
+  --sh:0 8px 40px rgba(0,0,0,0.55);
+  --sh2:0 2px 16px rgba(0,0,0,0.4);
+}
+html{scroll-behavior:smooth}
+body{font-family:'Inter',sans-serif;background:linear-gradient(150deg,var(--bg) 0%,var(--bg2) 100%);background-attachment:fixed;min-height:100vh;color:var(--txt);line-height:1.6}
+
+/* ── HEADER ── */
+header{position:sticky;top:0;z-index:300;background:rgba(7,17,30,0.92);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border-bottom:1px solid var(--border)}
+.hd{max-width:1360px;margin:0 auto;padding:0 28px;height:64px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.logo{display:flex;align-items:center;gap:11px;flex-shrink:0}
+.logo svg{width:38px;height:38px;flex-shrink:0}
+.logo-name{font-size:1.25rem;font-weight:800;letter-spacing:-.04em;background:linear-gradient(100deg,#e0f2f8 30%,var(--accent));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.logo-sub{font-size:.65rem;font-weight:500;color:var(--txt3);letter-spacing:.1em;text-transform:uppercase;margin-top:-3px}
+.hbadge{font-size:.65rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--accent);border:1px solid rgba(0,200,224,.4);border-radius:20px;padding:3px 12px}
+
+/* ── MAIN ── */
+main{max-width:1360px;margin:0 auto;padding:44px 28px 100px}
+
+/* ── HERO ── */
+.hero{text-align:center;margin-bottom:52px}
+.hero-ey{display:inline-block;font-size:.68rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);background:var(--glow);border:1px solid rgba(0,200,224,.22);border-radius:20px;padding:4px 14px;margin-bottom:14px}
+.hero h1{font-size:clamp(1.6rem,3.2vw,2.5rem);font-weight:800;letter-spacing:-.035em;margin-bottom:10px;line-height:1.2}
+.hero p{font-size:.93rem;color:var(--txt2);max-width:620px;margin:0 auto}
+
+/* ── SECTION LABEL ── */
+.slabel{font-size:.7rem;font-weight:700;letter-spacing:.11em;text-transform:uppercase;color:var(--txt3);margin-bottom:12px;padding-left:2px}
+
+/* ── CARD ── */
+.card{background:var(--glass);border:1px solid var(--border);border-radius:var(--r);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:var(--sh);padding:24px;transition:border-color .22s,background .22s}
+.card:hover{border-color:var(--border2);background:var(--glass2)}
+
+/* ── UPLOAD GRID ── */
+.ugrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px}
+@media(max-width:700px){.ugrid{grid-template-columns:1fr}}
+.cpill{display:inline-block;font-size:.65rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;border-radius:20px;padding:3px 10px;margin-bottom:9px}
+.pill-a{color:var(--accent);background:var(--glow);border:1px solid rgba(0,200,224,.28)}
+.pill-b{color:#ce93d8;background:rgba(206,147,216,.08);border:1px solid rgba(206,147,216,.28)}
+.card-title{font-size:.97rem;font-weight:700;margin-bottom:3px}
+.card-desc{font-size:.78rem;color:var(--txt2);margin-bottom:16px}
+
+/* ── DROP ZONE ── */
+.dzone{position:relative;border:2px dashed var(--border);border-radius:var(--rs);padding:30px 16px;text-align:center;cursor:pointer;transition:border-color .2s,background .2s}
+.dzone:hover,.dzone.drag-over{border-color:var(--accent);background:var(--glow)}
+.dzone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.di{font-size:1.8rem;margin-bottom:7px}
+.dt{font-size:.82rem;color:var(--txt2);line-height:1.5}
+.dt strong{color:var(--accent);font-weight:600}
+
+/* ── FILE INFO ── */
+.finfo{display:none;margin-top:12px;background:rgba(0,200,224,.05);border:1px solid rgba(0,200,224,.16);border-radius:var(--rs);padding:11px 14px}
+.finfo.show{display:block}
+.fi-name{font-size:.83rem;font-weight:600;color:var(--accent);word-break:break-all;margin-bottom:3px}
+.fi-meta{font-size:.73rem;color:var(--txt2);margin-bottom:5px}
+.fi-tags{font-size:.7rem;color:var(--txt3)}
+.fi-tags span{display:inline-block;background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:4px;padding:1px 6px;margin:2px 2px 0 0}
+
+/* ── ACTION BAR ── */
+.abar{display:flex;gap:11px;justify-content:center;flex-wrap:wrap;margin-bottom:30px}
+
+/* ── BUTTONS ── */
+.btn{display:inline-flex;align-items:center;gap:7px;padding:10px 24px;border-radius:40px;font-family:'Inter',sans-serif;font-size:.855rem;font-weight:600;cursor:pointer;border:none;transition:transform .16s,box-shadow .16s,opacity .16s;white-space:nowrap}
+.btn:disabled{opacity:.36;cursor:not-allowed;transform:none!important}
+.btn-primary{background:linear-gradient(130deg,var(--accent),var(--accent2));color:#07111e;box-shadow:0 4px 22px rgba(0,200,224,.36)}
+.btn-primary:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 7px 28px rgba(0,200,224,.52)}
+.btn-ghost{background:var(--glass);color:var(--txt2);border:1px solid var(--border)}
+.btn-ghost:hover:not(:disabled){background:var(--glass2);color:var(--txt);border-color:var(--border2)}
+.btn-warn{background:linear-gradient(130deg,#ff9800,#e65100);color:#fff;box-shadow:0 4px 16px rgba(255,152,0,.32)}
+.btn-warn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 6px 22px rgba(255,152,0,.48)}
+.btn-danger{background:linear-gradient(130deg,#ff5252,#c62828);color:#fff;box-shadow:0 4px 16px rgba(255,82,82,.32)}
+.btn-danger:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 6px 22px rgba(255,82,82,.48)}
+.btn-success{background:linear-gradient(130deg,#00e676,#00897b);color:#07111e;box-shadow:0 4px 16px rgba(0,230,118,.32)}
+.btn-success:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 6px 22px rgba(0,230,118,.48)}
+.btn-purple{background:linear-gradient(130deg,#ce93d8,#7b1fa2);color:#fff;box-shadow:0 4px 16px rgba(206,147,216,.32)}
+.btn-purple:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 6px 22px rgba(206,147,216,.48)}
+.btn-sm{padding:7px 16px;font-size:.78rem}
+
+/* ── ALERTS ── */
+.alert{display:none;align-items:flex-start;gap:9px;border-radius:var(--rs);padding:13px 16px;margin-bottom:24px;font-size:.84rem;border:1px solid;line-height:1.5}
+.alert.show{display:flex}
+.alert-success{background:var(--success-bg);border-color:var(--success-bd);color:var(--success)}
+.alert-error{background:var(--danger-bg);border-color:var(--danger-bd);color:var(--danger)}
+
+/* ── LOADING ── */
+.loading{display:none;text-align:center;padding:52px 24px}
+.loading.show{display:block}
+.spinner{width:44px;height:44px;border:3px solid rgba(0,200,224,.18);border-top-color:var(--accent);border-radius:50%;animation:spin .75s linear infinite;margin:0 auto 12px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-txt{font-size:.86rem;color:var(--txt2)}
+
+/* ── RESULTS ── */
+.results{display:none}
+.results.show{display:block}
+
+/* ── STATS ── */
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin-bottom:32px}
+@media(max-width:760px){.stats-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:420px){.stats-grid{grid-template-columns:repeat(2,1fr)}}
+.stat{border-radius:var(--rs);padding:18px 14px;text-align:center;border:1px solid;transition:transform .16s}
+.stat:hover{transform:translateY(-2px)}
+.stat.warn{background:var(--warn-bg);border-color:var(--warn-bd)}
+.stat.danger{background:var(--danger-bg);border-color:var(--danger-bd)}
+.stat.success{background:var(--success-bg);border-color:var(--success-bd)}
+.stat.purple{background:var(--purple-bg);border-color:var(--purple-bd)}
+.stat-n{font-size:2.1rem;font-weight:800;letter-spacing:-.05em;line-height:1;margin-bottom:4px}
+.stat.warn .stat-n{color:var(--warn)}
+.stat.danger .stat-n{color:var(--danger)}
+.stat.success .stat-n{color:var(--success)}
+.stat.purple .stat-n{color:var(--purple)}
+.stat-l{font-size:.68rem;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--txt2)}
+
+/* ── RESULT BLOCK ── */
+.rblock{margin-bottom:36px}
+.rheader{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px;padding:0 2px}
+.rtitle-grp{display:flex;align-items:center;gap:8px}
+.rdot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.rtitle{font-size:.97rem;font-weight:700}
+.rbadge{font-size:.7rem;font-weight:700;padding:2px 9px;border-radius:20px}
+.rb-warn{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-bd)}
+.rb-danger{background:var(--danger-bg);color:var(--danger);border:1px solid var(--danger-bd)}
+.rb-success{background:var(--success-bg);color:var(--success);border:1px solid var(--success-bd)}
+.rb-purple{background:var(--purple-bg);color:var(--purple);border:1px solid var(--purple-bd)}
+
+/* ── TABLE ── */
+.tshell{border:1px solid var(--border);border-radius:var(--r);overflow:hidden;box-shadow:var(--sh2)}
+.tscroll{overflow-x:auto;max-height:420px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-size:.8rem}
+thead{position:sticky;top:0;z-index:10}
+thead.th-warn th{background:#140c00;color:var(--warn);border-bottom:2px solid var(--warn-bd)}
+thead.th-danger th{background:#140000;color:var(--danger);border-bottom:2px solid var(--danger-bd)}
+thead.th-success th{background:#001409;color:var(--success);border-bottom:2px solid var(--success-bd)}
+thead.th-purple th{background:#0f0014;color:var(--purple);border-bottom:2px solid var(--purple-bd)}
+th{padding:10px 13px;text-align:left;font-size:.74rem;font-weight:700;letter-spacing:.04em;white-space:nowrap}
+tbody tr{transition:background .12s}
+tbody tr:nth-child(even){background:rgba(255,255,255,.02)}
+tbody tr:hover{background:rgba(255,255,255,.05)}
+td{padding:9px 13px;border-bottom:1px solid rgba(255,255,255,.04);color:var(--txt);white-space:nowrap}
+tr:last-child td{border-bottom:none}
+.empty-row td{text-align:center;color:var(--txt3);padding:30px;font-style:italic;font-size:.83rem}
+.td-accent{color:var(--accent);font-weight:500}
+.td-danger{color:var(--danger)}
+.td-success{color:var(--success)}
+.td-purple{color:var(--purple)}
+
+/* ── SCORE BAR ── */
+.sbar-wrap{display:flex;align-items:center;gap:7px;min-width:110px}
+.sbar-bg{flex:1;height:5px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden}
+.sbar-fill{height:100%;border-radius:3px}
+.sc-hi{color:var(--success)}
+.sc-md{color:var(--warn)}
+.sc-lo{color:var(--danger)}
+
+/* ── DIVIDER ── */
+hr.div{border:none;border-top:1px solid var(--border);margin:40px 0}
+
+/* ── LEGEND ── */
+.legend{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px;font-size:.73rem}
+.leg-item{display:flex;align-items:center;gap:5px;color:var(--txt2)}
+.leg-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+
+/* ── INFO NOTE ── */
+.note{font-size:.76rem;color:var(--txt2);margin-bottom:10px;padding:10px 14px;background:rgba(255,255,255,.025);border-left:3px solid var(--purple);border-radius:0 6px 6px 0;line-height:1.6}
+.note strong{color:var(--purple)}
+
+/* ── FOOTER ── */
+footer{text-align:center;padding:26px 24px;color:var(--txt3);font-size:.72rem;border-top:1px solid var(--border);letter-spacing:.02em}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:rgba(255,255,255,.02)}
+::-webkit-scrollbar-thumb{background:rgba(0,200,224,.28);border-radius:3px}
+
+@media(max-width:480px){main{padding:22px 14px 60px}.card{padding:18px}.btn{padding:9px 15px;font-size:.79rem}}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════ HEADER ═══════════════════ -->
+<header>
+  <div class="hd">
+    <div class="logo">
+      <svg viewBox="0 0 38 38" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect width="38" height="38" rx="10" fill="url(#lg)"/>
+        <rect x="16" y="8"  width="6" height="22" rx="2" fill="white" opacity=".9"/>
+        <rect x="8"  y="16" width="22" height="6" rx="2" fill="white" opacity=".9"/>
+        <circle cx="28.5" cy="28.5" r="6.5" fill="#07111e"/>
+        <circle cx="28.5" cy="28.5" r="5.5" fill="#00c8e0"/>
+        <path d="M28.5 25.5v3.2l2.2 1.6" stroke="white" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="38" y2="38" gradientUnits="userSpaceOnUse"><stop stop-color="#0d47a1"/><stop offset="1" stop-color="#00838f"/></linearGradient></defs>
+      </svg>
+      <div>
+        <div class="logo-name">MEDMECS</div>
+        <div class="logo-sub">Billing Reconciler</div>
+      </div>
+    </div>
+    <div class="hbadge">Enterprise v4</div>
+  </div>
+</header>
+
+<!-- ═══════════════════ MAIN ═══════════════════ -->
+<main>
+
+  <div class="hero">
+    <div class="hero-ey">MEDMECS Billing Intelligence</div>
+    <h1>Billing Reconciler &amp; Name Mismatch Detector</h1>
+    <p>Upload your To-Be-Billed and Already-Billed Excel files. Instantly detect unbilled claims (with ICD &amp; DOB), extra-billed records, name mismatches, and perfectly matched claims — with full CPT modifier &amp; slash-code support.</p>
+  </div>
+
+  <!-- Upload -->
+  <div class="slabel">Step 1 — Upload Files</div>
+  <div class="ugrid">
+    <div class="card">
+      <div class="cpill pill-a">File A · To-Be-Billed</div>
+      <div class="card-title">Claims to Bill</div>
+      <div class="card-desc">Master list of claims that should have been submitted. Supports multi-CPT cells and slash-separated codes.</div>
+      <div class="dzone" id="dropA">
+        <input type="file" id="inputA" accept=".xlsx,.xls,.csv"/>
+        <div class="di">📋</div>
+        <div class="dt"><strong>Click to browse</strong> or drag &amp; drop<br/>.xlsx · .xls · .csv</div>
+      </div>
+      <div class="finfo" id="infoA">
+        <div class="fi-name" id="infoAName"></div>
+        <div class="fi-meta" id="infoAMeta"></div>
+        <div class="fi-tags" id="infoATags"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="cpill pill-b">File B · Already-Billed</div>
+      <div class="card-title">Portal Claims</div>
+      <div class="card-desc">Claims already submitted. Supports Modifier column — CPT+Modifier will be merged automatically for matching.</div>
+      <div class="dzone" id="dropB">
+        <input type="file" id="inputB" accept=".xlsx,.xls,.csv"/>
+        <div class="di">🏥</div>
+        <div class="dt"><strong>Click to browse</strong> or drag &amp; drop<br/>.xlsx · .xls · .csv</div>
+      </div>
+      <div class="finfo" id="infoB">
+        <div class="fi-name" id="infoBName"></div>
+        <div class="fi-meta" id="infoBMeta"></div>
+        <div class="fi-tags" id="infoBTags"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Action Bar -->
+  <div class="slabel">Step 2 — Run Comparison</div>
+  <div class="abar">
+    <button class="btn btn-primary" id="btnCompare" disabled>
+      <svg width="14" height="14" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M9 19l-7-7 7-7M15 5l7 7-7 7"/></svg>
+      Run Comparison
+    </button>
+    <button class="btn btn-ghost" id="btnReset">
+      <svg width="14" height="14" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M1 4v6h6M23 20v-6h-6"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M20.5 9A9 9 0 005.2 5.2L1 9m22 6l-4.2 3.8A9 9 0 013.5 15"/></svg>
+      Reset All
+    </button>
+  </div>
+
+  <!-- Alerts -->
+  <div class="alert alert-success" id="alertOk" role="alert"><span>✅</span><span id="alertOkMsg"></span></div>
+  <div class="alert alert-error"   id="alertErr" role="alert"><span>❌</span><span id="alertErrMsg"></span></div>
+
+  <!-- Loading -->
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <div class="loading-txt">Analysing records, expanding CPT codes, detecting name mismatches…</div>
+  </div>
+
+  <!-- ══ RESULTS ══ -->
+  <div class="results" id="results">
+
+    <div class="slabel">Step 3 — Results Summary</div>
+    <div class="stats-grid">
+      <div class="stat warn">   <div class="stat-n" id="sUnbilled">0</div><div class="stat-l">Unbilled</div></div>
+      <div class="stat danger"> <div class="stat-n" id="sExtra">0</div>   <div class="stat-l">Extra Billed</div></div>
+      <div class="stat success"><div class="stat-n" id="sMatched">0</div> <div class="stat-l">Perfectly Matched</div></div>
+      <div class="stat purple"> <div class="stat-n" id="sMismatch">0</div><div class="stat-l">Name Mismatches</div></div>
+    </div>
+
+    <hr class="div"/>
+
+    <!-- 1. UNBILLED -->
+    <div class="rblock">
+      <div class="rheader">
+        <div class="rtitle-grp">
+          <div class="rdot" style="background:var(--warn)"></div>
+          <div class="rtitle">Unbilled Records</div>
+          <span class="rbadge rb-warn" id="bUnbilled">0</span>
+        </div>
+        <button class="btn btn-warn btn-sm" id="btnDlU" disabled>
+          <svg width="13" height="13" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+          Export Unbilled
+        </button>
+      </div>
+      <div class="tshell"><div class="tscroll">
+        <table><thead class="th-warn"><tr>
+          <th>Facility</th><th>Provider</th><th>Last Name</th><th>First Name</th><th>CPT</th><th>DOS</th><th>ICD</th><th>DOB</th>
+        </tr></thead><tbody id="tbU"></tbody></table>
+      </div></div>
+    </div>
+
+    <!-- 2. EXTRA BILLED -->
+    <div class="rblock">
+      <div class="rheader">
+        <div class="rtitle-grp">
+          <div class="rdot" style="background:var(--danger)"></div>
+          <div class="rtitle">Extra Billed Records</div>
+          <span class="rbadge rb-danger" id="bExtra">0</span>
+        </div>
+        <button class="btn btn-danger btn-sm" id="btnDlE" disabled>
+          <svg width="13" height="13" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+          Export Extra Billed
+        </button>
+      </div>
+      <div class="tshell"><div class="tscroll">
+        <table><thead class="th-danger"><tr>
+          <th>Facility</th><th>Provider</th><th>Last Name</th><th>First Name</th><th>CPT</th><th>DOS</th>
+        </tr></thead><tbody id="tbE"></tbody></table>
+      </div></div>
+    </div>
+
+    <!-- 3. MATCHED -->
+    <div class="rblock">
+      <div class="rheader">
+        <div class="rtitle-grp">
+          <div class="rdot" style="background:var(--success)"></div>
+          <div class="rtitle">Perfectly Matched Records</div>
+          <span class="rbadge rb-success" id="bMatched">0</span>
+        </div>
+        <button class="btn btn-success btn-sm" id="btnDlM" disabled>
+          <svg width="13" height="13" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+          Export Matched
+        </button>
+      </div>
+      <div class="tshell"><div class="tscroll">
+        <table><thead class="th-success"><tr>
+          <th>Facility</th><th>Provider</th><th>Last Name</th><th>First Name</th><th>CPT</th><th>DOS</th>
+        </tr></thead><tbody id="tbM"></tbody></table>
+      </div></div>
+    </div>
+
+    <!-- 4. NAME MISMATCH -->
+    <div class="rblock">
+      <div class="rheader">
+        <div class="rtitle-grp">
+          <div class="rdot" style="background:var(--purple)"></div>
+          <div class="rtitle">Name Mismatch Records</div>
+          <span class="rbadge rb-purple" id="bMismatch">0</span>
+        </div>
+        <button class="btn btn-purple btn-sm" id="btnDlN" disabled>
+          <svg width="13" height="13" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+          Export Name Mismatches
+        </button>
+      </div>
+      <div class="note">
+        These records share the same Facility, Provider, CPT, and DOS but have a <strong>name spelling difference</strong>
+        — typo, extra initial, suffix, hyphen, truncation, or shortened form. They are counted as
+        <strong>matched</strong>; this section highlights where a name correction may be needed.
+      </div>
+      <div class="tshell"><div class="tscroll">
+        <table><thead class="th-purple"><tr>
+          <th>Facility</th><th>Provider</th><th>CPT</th><th>DOS</th>
+          <th>Last Name (A)</th><th>Last Name (B)</th>
+          <th>First Name (A)</th><th>First Name (B)</th>
+          <th>Last Score</th><th>First Score</th>
+          <th>Mismatch Type</th>
+        </tr></thead><tbody id="tbN"></tbody></table>
+      </div></div>
+    </div>
+
+  </div><!-- /results -->
+</main>
+
+<footer>MEDMECS Billing Reconciler &nbsp;·&nbsp; All processing is local — no data is uploaded or transmitted &nbsp;·&nbsp; Enterprise v4</footer>
+
+<!-- ═══════════════════ JAVASCRIPT ═══════════════════ -->
+<script>
+'use strict';
+
+/* ══════════════════════════════════════════════════════════════════
+   CONSTANTS
+══════════════════════════════════════════════════════════════════ */
+const FUZZY_THRESHOLD = 0.85;
+const PREFIX_RATIO    = 0.70;
+const REQUIRED_HEADERS = ['facility','provider','last name','first name','cpt','dos'];
+
+/* ══════════════════════════════════════════════════════════════════
+   DATE UTILITIES — zero timezone, pure string/integer arithmetic
+══════════════════════════════════════════════════════════════════ */
+function isLeapYear(y){ return (y%4===0&&y%100!==0)||(y%400===0); }
+function daysInMonth(m,y){ return [0,31,isLeapYear(y)?29:28,31,30,31,30,31,31,30,31,30,31][m]; }
+
+const ANCHOR_SERIAL=45658, ANCHOR_Y=2025, ANCHOR_M=1, ANCHOR_D=1; // Jan 1 2025
+
+function excelSerialToParts(serial){
+  let s=Math.round(serial);
+  if(s<1) return null;
+  if(s===60) return {mm:'02',dd:'29',yyyy:'1900'};
+  if(s>=61) s--;
+  const offset=s-(ANCHOR_SERIAL-1);
+  let y=ANCHOR_Y,m=ANCHOR_M,d=ANCHOR_D,rem=offset;
+  if(rem>0){while(rem>0){const left=daysInMonth(m,y)-d+1;if(rem<left){d+=rem;rem=0;}else{rem-=left;m++;if(m>12){m=1;y++;}d=1;}}}
+  else if(rem<0){rem=-rem;while(rem>0){if(rem<d){d-=rem;rem=0;}else{rem-=d;m--;if(m<1){m=12;y--;}d=daysInMonth(m,y);}}}
+  return {mm:String(m).padStart(2,'0'),dd:String(d).padStart(2,'0'),yyyy:String(y)};
+}
+
+function isValidDate(mm,dd,yyyy){
+  const m=+mm,d=+dd,y=+yyyy;
+  if(m<1||m>12||d<1||y<1800||y>2200) return false;
+  if(m===2){return d<=(isLeapYear(y)?29:28);}
+  return d<=daysInMonth(m,y);
+}
+
+function formatToUSDate(raw){
+  if(raw===null||raw===undefined||raw==='') return '';
+  if(typeof raw==='number'){
+    if(!Number.isFinite(raw)||raw<=0||raw>2958465) return '';
+    const p=excelSerialToParts(raw);
+    if(!p||!isValidDate(p.mm,p.dd,p.yyyy)) return String(raw);
+    return `${p.mm}/${p.dd}/${p.yyyy}`;
+  }
+  const s=String(raw).trim();
+  if(!s) return '';
+  // Numeric string (serial stored as text)
+  if(/^\d{4,6}$/.test(s)){
+    const n=parseInt(s,10);
+    if(n>1000&&n<2958466){const p=excelSerialToParts(n);if(p&&isValidDate(p.mm,p.dd,p.yyyy))return `${p.mm}/${p.dd}/${p.yyyy}`;}
+  }
+  // MM/DD/YYYY or M/D/YYYY
+  if(s.includes('/')){
+    const [p1,p2,p3]=s.split('/').map(x=>x.trim());
+    if(p1&&p2&&p3){
+      if(p1.length===4&&/^\d{4}$/.test(p1)){const mm=p2.padStart(2,'0'),dd=p3.padStart(2,'0');if(isValidDate(mm,dd,p1))return `${mm}/${dd}/${p1}`;}
+      const mm=p1.padStart(2,'0'),dd=p2.padStart(2,'0'),yyyy=p3;
+      if(/^\d{4}$/.test(yyyy)&&isValidDate(mm,dd,yyyy)) return `${mm}/${dd}/${yyyy}`;
+      const altMm=p2.padStart(2,'0'),altDd=p1.padStart(2,'0');
+      if(/^\d{4}$/.test(yyyy)&&parseInt(p1,10)>12&&isValidDate(altMm,altDd,yyyy)) return `${altMm}/${altDd}/${yyyy}`;
+    }
+  }
+  // YYYY-MM-DD
+  const isoM=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if(isoM){const mm=isoM[2].padStart(2,'0'),dd=isoM[3].padStart(2,'0');if(isValidDate(mm,dd,isoM[1]))return `${mm}/${dd}/${isoM[1]}`;}
+  // MM-DD-YYYY
+  if(s.includes('-')&&!s.match(/^\d{4}-/)){
+    const pts=s.split('-');
+    if(pts.length===3){const mm=pts[0].padStart(2,'0'),dd=pts[1].padStart(2,'0'),yyyy=pts[2];if(/^\d{4}$/.test(yyyy)&&isValidDate(mm,dd,yyyy))return `${mm}/${dd}/${yyyy}`;}
+  }
+  // MM.DD.YYYY
+  if(s.includes('.')){
+    const pts=s.split('.');
+    if(pts.length===3){const mm=pts[0].padStart(2,'0'),dd=pts[1].padStart(2,'0'),yyyy=pts[2];if(/^\d{4}$/.test(yyyy)&&isValidDate(mm,dd,yyyy))return `${mm}/${dd}/${yyyy}`;}
+  }
+  return s;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   HEADER MAPPING — by name, not position (jumbled columns OK)
+══════════════════════════════════════════════════════════════════ */
+const ALIASES = {
+  'facility':'facility',
+  'provider':'provider',
+  'last name':'last name','lastname':'last name','last_name':'last name','lname':'last name',
+  'first name':'first name','firstname':'first name','first_name':'first name','fname':'first name',
+  'cpt':'cpt','cpt code':'cpt','cptcode':'cpt','procedure':'cpt','procedure code':'cpt',
+  'dos':'dos','date of service':'dos','dateofservice':'dos','service date':'dos','servicedate':'dos','date':'dos',
+  // optional
+  'icd':'icd','icd code':'icd','icdcode':'icd','icd-10':'icd','icd10':'icd','diagnosis':'icd','diagnosis code':'icd','diag':'icd','diag code':'icd',
+  'dob':'dob','date of birth':'dob','dateofbirth':'dob','birth date':'dob','birthdate':'dob','birth_date':'dob','patient dob':'dob','patientdob':'dob',
+  'modifier':'modifier','mod':'modifier','mod code':'modifier','modcode':'modifier','cpt modifier':'modifier','cptmodifier':'modifier','billing modifier':'modifier','service modifier':'modifier',
+};
+
+function buildHeaderMap(rawHeaders){
+  const map={}, found=new Set();
+  for(const raw of rawHeaders){
+    const key=raw.toLowerCase().trim();
+    if(ALIASES[key]&&!found.has(ALIASES[key])){map[raw]=ALIASES[key];found.add(ALIASES[key]);}
+  }
+  const missing=REQUIRED_HEADERS.filter(h=>!found.has(h));
+  return {map,missing,found};
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   EXCEL PARSER
+══════════════════════════════════════════════════════════════════ */
+function parseExcelToRows(buffer, filename){
+  try{
+    const wb=XLSX.read(buffer,{type:'array',cellDates:false});
+    const ws=wb.Sheets[wb.SheetNames[0]];
+    const raw=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''});
+    if(!raw.length) return {rows:[],rawHeaders:[],error:'File is empty.'};
+    const rawHeaders=raw[0].map(h=>String(h).trim());
+    const {map,missing,found}=buildHeaderMap(rawHeaders);
+    if(missing.length) return {rows:[],rawHeaders,error:`Missing required columns: ${missing.map(h=>`"${h}"`).join(', ')}. Found: ${rawHeaders.join(', ')}`};
+    const hasIcd=found.has('icd'), hasDob=found.has('dob'), hasMod=found.has('modifier');
+    const rows=[];
+    for(let i=1;i<raw.length;i++){
+      const r=raw[i];
+      if(r.every(c=>c===''||c===null||c===undefined)) continue;
+      const rec={};
+      rawHeaders.forEach((hdr,idx)=>{
+        const can=map[hdr];
+        if(!can) return;
+        const val=r[idx];
+        if(can==='dos'||can==='dob') rec[can]=formatToUSDate(val);
+        else rec[can]=(val===null||val===undefined)?'':String(val).trim();
+      });
+      if(!hasIcd)  rec['icd']='';
+      if(!hasDob)  rec['dob']='';
+      if(!hasMod)  rec['modifier']='';
+      rows.push(rec);
+    }
+    console.log(`[${filename}] ${rows.length} rows. ICD:${hasIcd} DOB:${hasDob} Modifier:${hasMod}`);
+    return {rows,rawHeaders,hasIcd,hasDob,hasMod};
+  } catch(err){
+    console.error('parseExcelToRows:',err);
+    return {rows:[],rawHeaders:[],error:`Parse failed: ${err.message}`};
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   NAME ENGINE
+   ── 5 Strategies ──────────────────────────────────────────────
+   S1 Exact normalised
+   S2 Full-string Levenshtein ≥ 0.85
+   S3 Token containment (extra initials, middle names, word order)
+   S4 Prefix match ≥ 70% (Smit↔Smith, Kell↔Kelly)
+   S5 Primary-token Levenshtein ≥ 0.75
+
+   Normalisation strips:
+   • Suffixes: Jr Sr II III IV MD DO PhD RN NP PA DDS DPT etc.
+   • Hyphens → spaces (Brook-Haven → "brook haven")
+   • All punctuation (apostrophes, periods, commas)
+══════════════════════════════════════════════════════════════════ */
+const SUFFIX_RE=/\b(jr|sr|ii|iii|iv|v|md|do|phd|dds|dvm|esq|rn|np|pa|dpt|dc|od|lac|lcsw|lmft|cpa|mba|dr)\b\.?/gi;
+
+function normalizeName(raw){
+  if(!raw&&raw!==0) return '';
+  return String(raw).toLowerCase()
+    .replace(SUFFIX_RE,' ')
+    .replace(/-/g,' ')
+    .replace(/[^a-z0-9\s]/g,'')
+    .replace(/\s+/g,' ').trim();
+}
+function nameTokens(n){ return n.split(' ').filter(t=>t.length>0); }
+function isInitial(t){ return t.length===1; }
+function isPrefixMatch(a,b){
+  if(!a||!b) return false;
+  const s=a.length<=b.length?a:b, l=a.length<=b.length?b:a;
+  return l.startsWith(s) && s.length/l.length>=PREFIX_RATIO;
+}
+function levenshteinDistance(a,b){
+  const m=a.length,n=b.length;
+  if(!m)return n; if(!n)return m;
+  let prev=Array.from({length:n+1},(_,i)=>i),curr=new Array(n+1);
+  for(let i=1;i<=m;i++){curr[0]=i;for(let j=1;j<=n;j++){const c=a[i-1]===b[j-1]?0:1;curr[j]=Math.min(prev[j]+1,curr[j-1]+1,prev[j-1]+c);}[prev,curr]=[curr,prev];}
+  return prev[n];
+}
+function levSim(a,b){ if(!a&&!b)return 1; if(!a||!b)return 0; return 1-levenshteinDistance(a,b)/Math.max(a.length,b.length); }
+function tokenPairs(st,longer){
+  return longer.some(lt=>
+    st===lt ||
+    (isInitial(st)&&lt.startsWith(st)) ||
+    (isInitial(lt)&&st.startsWith(lt)) ||
+    isPrefixMatch(st,lt) ||
+    levSim(st,lt)>=FUZZY_THRESHOLD
+  );
+}
+function nameMatchResult(r1,r2){
+  const n1=normalizeName(r1),n2=normalizeName(r2);
+  if(!n1&&!n2) return {matched:true,  score:1.0, strategy:'exact'};
+  if(!n1||!n2) return {matched:false, score:0,   strategy:'none'};
+  if(n1===n2)  return {matched:true,  score:1.0, strategy:'exact'};
+  const fl=levSim(n1,n2);
+  if(fl>=FUZZY_THRESHOLD) return {matched:true, score:fl, strategy:'fuzzy'};
+  const t1=nameTokens(n1),t2=nameTokens(n2);
+  const sh=t1.length<=t2.length?t1:t2, lo=t1.length<=t2.length?t2:t1;
+  const psh=sh.reduce((a,b)=>a.length>=b.length?a:b,'');
+  const plo=lo.reduce((a,b)=>a.length>=b.length?a:b,'');
+  const pl=levSim(psh,plo), pp=isPrefixMatch(psh,plo);
+  if(sh.every(st=>tokenPairs(st,lo))&&(pl>=0.75||pp))
+    return {matched:true, score:Math.min(0.93,(pl+0.93)/2), strategy:'token-containment'};
+  if(pp&&sh.filter(t=>t!==psh).every(st=>tokenPairs(st,lo)))
+    return {matched:true, score:Math.min(0.91,psh.length/plo.length*0.95), strategy:'prefix-match'};
+  if(pl>=0.75&&psh.length>=3) return {matched:true, score:pl, strategy:'primary-fuzzy'};
+  return {matched:false, score:fl, strategy:'none'};
+}
+function isPerfectNameMatch(n1,n2){ return normalizeName(n1)===normalizeName(n2); }
+function classifyMismatch(rawA,rawB){
+  const nA=normalizeName(rawA),nB=normalizeName(rawB);
+  const tA=nameTokens(nA),tB=nameTokens(nB);
+  const tags=[];
+  SUFFIX_RE.lastIndex=0; if(SUFFIX_RE.test(String(rawA||'').toLowerCase())) tags.push('Suffix/Title'); SUFFIX_RE.lastIndex=0;
+  SUFFIX_RE.lastIndex=0; if(SUFFIX_RE.test(String(rawB||'').toLowerCase())&&!tags.includes('Suffix/Title')) tags.push('Suffix/Title'); SUFFIX_RE.lastIndex=0;
+  if(String(rawA||'').includes('-')||String(rawB||'').includes('-')) tags.push('Hyphenated');
+  if(tA.length!==tB.length){
+    const lo2=tA.length>tB.length?tA:tB,sh2=tA.length>tB.length?tB:tA;
+    const ex=lo2.filter(lt=>!sh2.some(st=>st===lt||(isInitial(st)&&lt.startsWith(st))||(isInitial(lt)&&st.startsWith(lt))));
+    if(ex.length) tags.push(ex.every(isInitial)?'Extra Initial':'Extra Word/Middle Name');
+  }
+  const pA=tA.reduce((a,b)=>a.length>=b.length?a:b,'');
+  const pB=tB.reduce((a,b)=>a.length>=b.length?a:b,'');
+  if(pA!==pB){
+    if(isPrefixMatch(pA,pB)) tags.push('Truncated Name');
+    else { const ps=levSim(pA,pB); tags.push(ps>=0.75?'Spelling Variant':'Possible Typo'); }
+  }
+  return tags.length?tags.join(' · '):'Name Difference';
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   CPT UTILITIES
+   ── Supported formats ──────────────────────────────────────────
+   • Single code:           "99213"
+   • With modifier (hyphen):"99308-25"
+   • Comma list:            "G0707, 99308-25, 99475"
+   • Slash OR-alternatives: "99308/99309"  → any variant matches
+   • Modifier column (B):   CPT="99308" + Modifier="25" → "99308-25"
+══════════════════════════════════════════════════════════════════ */
+function splitCPTs(raw){
+  if(!raw) return [];
+  return String(raw).split(/[,;\n]+/).map(s=>s.trim().toUpperCase()).filter(s=>s.length>0);
+}
+function normCPT(r){ return String(r||'').trim().toUpperCase(); }
+
+function buildEffectiveCPT(cptCode, modifier){
+  const c=normCPT(cptCode), m=normCPT(modifier||'');
+  if(!m) return c;
+  if(c.includes('-'+m)) return c;
+  if(c.endsWith(m)) return c;
+  return c+'-'+m;
+}
+function slashVariants(code){
+  return normCPT(code).split('/').map(s=>s.trim()).filter(s=>s.length>0);
+}
+function cptCodesMatch(aCode, bEffective){
+  const aN=normCPT(aCode), bN=normCPT(bEffective);
+  if(aN===bN) return true;
+  // A slash variants vs B
+  const aV=slashVariants(aN);
+  if(aV.length>1&&aV.some(v=>v===bN)) return true;
+  // B slash variants vs A
+  const bV=slashVariants(bN);
+  if(bV.length>1&&bV.some(v=>v===aN)) return true;
+  // A variants vs B variants
+  if(aV.length>1&&bV.length>1&&aV.some(av=>bV.some(bv=>av===bv))) return true;
+  // Modifier base match
+  const aBase=aN.split('-')[0], bBase=bN.split('-')[0];
+  if(aN.includes('-')&&!bN.includes('-')&&aBase===bN) return true;
+  if(bN.includes('-')&&!aN.includes('-')&&bBase===aN) return true;
+  return false;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   GROUPING
+══════════════════════════════════════════════════════════════════ */
+function exact(v){ return String(v||'').toLowerCase().trim(); }
+function identityKey(rec){
+  return [exact(rec['facility']),exact(rec['provider']),exact(rec['dos'])].join('|§|');
+}
+function groupRows(rows, isBFile){
+  const map=new Map();
+  for(const rec of rows){
+    const key=identityKey(rec);
+    if(!map.has(key)) map.set(key,{recs:[],cpts:[]});
+    const e=map.get(key);
+    e.recs.push(rec);
+    for(const code of splitCPTs(rec['cpt'])){
+      const effective=isBFile ? buildEffectiveCPT(code, rec['modifier']||'') : normCPT(code);
+      e.cpts.push({code:normCPT(code), effective, rec});
+    }
+  }
+  return map;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   MAIN COMPARISON ENGINE — THREE PASSES
+   ══════════════════════════════════════════════════════════════════
+
+   PASS 1  Row-by-row, SINGLE-code A rows only (exact CPT + modifier-aware + fuzzy names)
+           — A rows with comma-separated multi-code CPT cells are skipped to Pass 2
+
+   PASS 2  Multi-CPT expansion + modifier merge
+           Groups unresolved rows by identity, expands codes, matches with cptCodesMatch
+
+   PASS 3  Slash-CPT cross-group safety net
+           Any remaining unmatched A code with slash syntax scanned against remaining B
+══════════════════════════════════════════════════════════════════ */
+function compareDatasets(rowsA, rowsB){
+  const matched=[], nameMismatch=[];
+  const aResolved=new Set(), bResolved=new Set();
+
+  function logNM(recA,recB,cpt,lr,fr,pass){
+    const lp=isPerfectNameMatch(recA['last name'],recB['last name']);
+    const fp=isPerfectNameMatch(recA['first name'],recB['first name']);
+    if(lp&&fp) return;
+    const parts=[];
+    if(!lp) parts.push(`Last Name [${classifyMismatch(recA['last name'],recB['last name'])}]`);
+    if(!fp) parts.push(`First Name [${classifyMismatch(recA['first name'],recB['first name'])}]`);
+    nameMismatch.push({
+      facility:recA['facility'], provider:recA['provider'], cpt, dos:recA['dos'],
+      lastA:recA['last name'],   lastB:recB['last name'],
+      firstA:recA['first name'], firstB:recB['first name'],
+      lastScore:lr.score, firstScore:fr.score,
+      lastStrategy:lr.strategy, firstStrategy:fr.strategy,
+      mismatchType:parts.join(' + '), matchPass:pass,
+    });
+  }
+
+  /* ── PASS 1: single-code A rows only ── */
+  for(let ai=0;ai<rowsA.length;ai++){
+    const recA=rowsA[ai];
+    // CRITICAL: skip multi-code A rows — they belong in Pass 2
+    if(splitCPTs(recA['cpt']).length!==1) continue;
+    for(let bi=0;bi<rowsB.length;bi++){
+      if(bResolved.has(bi)) continue;
+      const recB=rowsB[bi];
+      if(exact(recA['facility'])!==exact(recB['facility'])||
+         exact(recA['provider'])!==exact(recB['provider'])||
+         exact(recA['dos'])     !==exact(recB['dos'])) continue;
+      const aWhole=normCPT(recA['cpt']);
+      const bEff=buildEffectiveCPT(recB['cpt'], recB['modifier']||'');
+      if(!cptCodesMatch(aWhole,bEff)) continue;
+      const lr=nameMatchResult(recA['last name'],recB['last name']);
+      const fr=nameMatchResult(recA['first name'],recB['first name']);
+      if(!lr.matched||!fr.matched) continue;
+      aResolved.add(ai); bResolved.add(bi);
+      matched.push({...recA, cpt:aWhole});
+      logNM(recA,recB,aWhole,lr,fr,1);
+      break;
+    }
+  }
+
+  /* ── PASS 2: multi-CPT expansion + modifier merge ── */
+  const remA=rowsA.filter((_,i)=>!aResolved.has(i));
+  const remB=rowsB.filter((_,i)=>!bResolved.has(i));
+  const gA=groupRows(remA,false);
+  const gB=groupRows(remB,true);
+  const bUsed=new Map();
+
+  for(const [aKey,aEntry] of gA){
+    const [aF,aP,aD]=aKey.split('|§|');
+    let bBK=null,bLR=null,bFR=null;
+    for(const [bKey,bEntry] of gB){
+      const [bF,bP,bD]=bKey.split('|§|');
+      if(aF!==bF||aP!==bP||aD!==bD) continue;
+      const lr=nameMatchResult(aEntry.recs[0]['last name'],bEntry.recs[0]['last name']);
+      const fr=nameMatchResult(aEntry.recs[0]['first name'],bEntry.recs[0]['first name']);
+      if(!lr.matched||!fr.matched) continue;
+      bBK=bKey; bLR=lr; bFR=fr; break;
+    }
+    aEntry._bKey=bBK; aEntry._lr=bLR; aEntry._fr=bFR;
+    if(!bBK) continue;
+    if(!bUsed.has(bBK)) bUsed.set(bBK,new Set());
+    const bUI=bUsed.get(bBK);
+    const bEntry=gB.get(bBK);
+    for(const {code:aC,rec:aR} of aEntry.cpts){
+      let mi=-1;
+      for(let bi=0;bi<bEntry.cpts.length;bi++){
+        if(bUI.has(bi)) continue;
+        if(cptCodesMatch(aC,bEntry.cpts[bi].effective)){mi=bi;break;}
+      }
+      if(mi!==-1){
+        bUI.add(mi);
+        matched.push({...aR, cpt:aC});
+        logNM(aR,bEntry.recs[0],aC,bLR,bFR,2);
+      }
+    }
+  }
+
+  /* ── Collect Pass-2 remainders ── */
+  const p3A=[], p3B=[];
+  for(const [aKey,aEntry] of gA){
+    if(!aEntry._bKey){
+      for(const {code,rec} of aEntry.cpts) p3A.push({code,rec,resolved:false});
+      continue;
+    }
+    const bEntry=gB.get(aEntry._bKey);
+    const bC=new Set(),aM=new Set();
+    for(let i=0;i<aEntry.cpts.length;i++){
+      for(let bi=0;bi<bEntry.cpts.length;bi++){
+        if(bC.has(bi)) continue;
+        if(cptCodesMatch(aEntry.cpts[i].code,bEntry.cpts[bi].effective)){bC.add(bi);aM.add(i);break;}
+      }
+    }
+    for(let i=0;i<aEntry.cpts.length;i++)
+      if(!aM.has(i)) p3A.push({code:aEntry.cpts[i].code,rec:aEntry.cpts[i].rec,resolved:false});
+  }
+  for(const [bKey,bEntry] of gB){
+    const used=bUsed.get(bKey)||new Set();
+    for(let bi=0;bi<bEntry.cpts.length;bi++)
+      if(!used.has(bi)) p3B.push({code:bEntry.cpts[bi].effective,rec:bEntry.cpts[bi].rec,resolved:false});
+  }
+
+  /* ── PASS 3: slash cross-group ── */
+  for(const aSlot of p3A){
+    if(aSlot.resolved) continue;
+    const aVars=slashVariants(aSlot.code);
+    for(const bSlot of p3B){
+      if(bSlot.resolved) continue;
+      if(exact(aSlot.rec['facility'])!==exact(bSlot.rec['facility'])||
+         exact(aSlot.rec['provider'])!==exact(bSlot.rec['provider'])||
+         exact(aSlot.rec['dos'])     !==exact(bSlot.rec['dos'])) continue;
+      const lr=nameMatchResult(aSlot.rec['last name'],bSlot.rec['last name']);
+      const fr=nameMatchResult(aSlot.rec['first name'],bSlot.rec['first name']);
+      if(!lr.matched||!fr.matched) continue;
+      if(cptCodesMatch(aSlot.code,bSlot.code)||
+         (aVars.length>1&&aVars.some(v=>cptCodesMatch(v,bSlot.code)))){
+        aSlot.resolved=true; bSlot.resolved=true;
+        matched.push({...aSlot.rec,cpt:aSlot.code});
+        logNM(aSlot.rec,bSlot.rec,aSlot.code,lr,fr,3);
+        break;
+      }
+    }
+  }
+
+  const unbilled    = p3A.filter(s=>!s.resolved).map(s=>({...s.rec,cpt:s.code}));
+  const extraBilled = p3B.filter(s=>!s.resolved).map(s=>({...s.rec,cpt:s.code}));
+
+  console.log(`[compareDatasets] matched:${matched.length} unbilled:${unbilled.length} extra:${extraBilled.length} nm:${nameMismatch.length}`);
+  return {unbilled, extraBilled, matched, nameMismatch};
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   TABLE RENDERERS
+══════════════════════════════════════════════════════════════════ */
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function renderUnbilled(tbody, rows){
+  tbody.innerHTML='';
+  if(!rows.length){tbody.innerHTML='<tr class="empty-row"><td colspan="8">No unbilled records</td></tr>';return;}
+  for(const r of rows){
+    const tr=document.createElement('tr');
+    tr.innerHTML=[
+      `<td>${esc(r['facility'])}</td>`,
+      `<td>${esc(r['provider'])}</td>`,
+      `<td>${esc(r['last name'])}</td>`,
+      `<td>${esc(r['first name'])}</td>`,
+      `<td>${esc(r['cpt'])}</td>`,
+      `<td>${esc(r['dos'])}</td>`,
+      `<td class="td-accent">${esc(r['icd'])}</td>`,
+      `<td class="td-accent">${esc(r['dob'])}</td>`,
+    ].join('');
+    tbody.appendChild(tr);
+  }
+}
+
+function renderStd(tbody, rows, cols){
+  tbody.innerHTML='';
+  const c=cols||6;
+  if(!rows.length){tbody.innerHTML=`<tr class="empty-row"><td colspan="${c}">No records in this category</td></tr>`;return;}
+  const fields=['facility','provider','last name','first name','cpt','dos'];
+  for(const r of rows){
+    const tr=document.createElement('tr');
+    tr.innerHTML=fields.map(f=>`<td>${esc(r[f]||'')}</td>`).join('');
+    tbody.appendChild(tr);
+  }
+}
+
+function scClass(s){ return s>=0.95?'sc-hi':s>=0.85?'sc-md':'sc-lo'; }
+function scColor(s){ return s>=0.95?'var(--success)':s>=0.85?'var(--warn)':'var(--danger)'; }
+
+function renderMismatch(tbody, rows){
+  tbody.innerHTML='';
+  if(!rows.length){tbody.innerHTML='<tr class="empty-row"><td colspan="11">No name mismatches detected</td></tr>';return;}
+  for(const r of rows){
+    const lp=Math.round(r.lastScore*100), fp=Math.round(r.firstScore*100);
+    const tr=document.createElement('tr');
+    tr.innerHTML=[
+      `<td>${esc(r.facility)}</td>`,
+      `<td>${esc(r.provider)}</td>`,
+      `<td>${esc(r.cpt)}</td>`,
+      `<td>${esc(r.dos)}</td>`,
+      `<td class="td-danger">${esc(r.lastA)}</td>`,
+      `<td class="td-success">${esc(r.lastB)}</td>`,
+      `<td class="td-danger">${esc(r.firstA)}</td>`,
+      `<td class="td-success">${esc(r.firstB)}</td>`,
+      `<td><div class="sbar-wrap"><span class="rbadge ${scClass(r.lastScore)}" style="font-size:.7rem">${lp}%</span><div class="sbar-bg"><div class="sbar-fill" style="width:${lp}%;background:${scColor(r.lastScore)}"></div></div></div></td>`,
+      `<td><div class="sbar-wrap"><span class="rbadge ${scClass(r.firstScore)}" style="font-size:.7rem">${fp}%</span><div class="sbar-bg"><div class="sbar-fill" style="width:${fp}%;background:${scColor(r.firstScore)}"></div></div></div></td>`,
+      `<td><span class="rbadge rb-purple" style="font-size:.68rem">${esc(r.mismatchType)}</span></td>`,
+    ].join('');
+    tbody.appendChild(tr);
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   EXCEL EXPORTS
+══════════════════════════════════════════════════════════════════ */
+function xlsxDownload(data, sheetName, filename, colWidths){
+  try{
+    const ws=XLSX.utils.aoa_to_sheet(data);
+    ws['!cols']=colWidths;
+    const wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,ws,sheetName);
+    saveAs(new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/octet-stream'}),`${filename}.xlsx`);
+  } catch(e){ showErr('Export failed: '+e.message); }
+}
+function exportUnbilled(rows){
+  xlsxDownload(
+    [['Facility','Provider','Last Name','First Name','CPT','DOS','ICD','DOB'],
+     ...rows.map(r=>[r['facility'],r['provider'],r['last name'],r['first name'],r['cpt'],r['dos'],r['icd'],r['dob']])],
+    'Unbilled','unbilled_records',
+    [{wch:18},{wch:20},{wch:16},{wch:16},{wch:12},{wch:14},{wch:16},{wch:14}]
+  );
+}
+function exportStd(rows, label){
+  xlsxDownload(
+    [['Facility','Provider','Last Name','First Name','CPT','DOS'],
+     ...rows.map(r=>[r['facility'],r['provider'],r['last name'],r['first name'],r['cpt'],r['dos']])],
+    label, label.toLowerCase().replace(/\s+/g,'_'),
+    [{wch:18},{wch:20},{wch:16},{wch:16},{wch:12},{wch:14}]
+  );
+}
+function exportMismatch(rows){
+  xlsxDownload(
+    [['Facility','Provider','CPT','DOS','Last Name (A)','Last Name (B)','First Name (A)','First Name (B)','Last Score %','First Score %','Mismatch Type'],
+     ...rows.map(r=>[r.facility,r.provider,r.cpt,r.dos,r.lastA,r.lastB,r.firstA,r.firstB,
+       (r.lastScore*100).toFixed(1)+'%',(r.firstScore*100).toFixed(1)+'%',r.mismatchType])],
+    'Name Mismatches','name_mismatch_records',
+    [{wch:18},{wch:20},{wch:10},{wch:14},{wch:18},{wch:18},{wch:18},{wch:18},{wch:14},{wch:14},{wch:26}]
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   UI HELPERS
+══════════════════════════════════════════════════════════════════ */
+function showErr(msg){ document.getElementById('alertErrMsg').textContent=msg; document.getElementById('alertErr').classList.add('show'); document.getElementById('alertOk').classList.remove('show'); document.getElementById('alertErr').scrollIntoView({behavior:'smooth',block:'center'}); }
+function showOk(msg){ document.getElementById('alertOkMsg').textContent=msg; document.getElementById('alertOk').classList.add('show'); document.getElementById('alertErr').classList.remove('show'); }
+function clearAlerts(){ document.getElementById('alertOk').classList.remove('show'); document.getElementById('alertErr').classList.remove('show'); }
+function setLoading(on){ document.getElementById('loading').classList.toggle('show',on); document.getElementById('btnCompare').disabled=on||!(fileA&&fileB); }
+function updateCompareBtn(){ document.getElementById('btnCompare').disabled=!(fileA&&fileB); }
+
+function showFileInfo(slot,file,rows,headers){
+  document.getElementById(`info${slot}Name`).textContent=`📁 ${file.name}`;
+  document.getElementById(`info${slot}Meta`).textContent=`${rows} data row${rows!==1?'s':''} · ${(file.size/1024).toFixed(1)} KB`;
+  document.getElementById(`info${slot}Tags`).innerHTML='Columns detected: '+headers.map(h=>`<span>${esc(h)}</span>`).join('');
+  document.getElementById(`info${slot}`).classList.add('show');
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   STATE & FILE UPLOAD
+══════════════════════════════════════════════════════════════════ */
+let fileA=null, fileB=null;
+let lastResult={unbilled:[],extraBilled:[],matched:[],nameMismatch:[]};
+
+function handleUpload(file,slot){
+  clearAlerts();
+  if(!file) return;
+  const ext=file.name.split('.').pop().toLowerCase();
+  if(!['xlsx','xls','csv'].includes(ext)){ showErr(`File ${slot}: Invalid type ".${ext}". Use .xlsx, .xls or .csv.`); return; }
+  const reader=new FileReader();
+  reader.onload=e=>{
+    const res=parseExcelToRows(e.target.result,file.name);
+    if(res.error){ showErr(`File ${slot}: ${res.error}`); slot==='A'?(fileA=null):(fileB=null); updateCompareBtn(); return; }
+    if(!res.rows.length){ showErr(`File ${slot}: No valid data rows found.`); return; }
+    slot==='A'?(fileA=res):(fileB=res);
+    showFileInfo(slot,file,res.rows.length,res.rawHeaders);
+    updateCompareBtn();
+  };
+  reader.onerror=()=>showErr(`Could not read File ${slot}.`);
+  reader.readAsArrayBuffer(file);
+}
+
+function setupDrop(dropId,inputId,slot){
+  const drop=document.getElementById(dropId), input=document.getElementById(inputId);
+  input.addEventListener('change',()=>{ if(input.files[0]) handleUpload(input.files[0],slot); });
+  drop.addEventListener('dragover',e=>{ e.preventDefault(); drop.classList.add('drag-over'); });
+  drop.addEventListener('dragleave',()=>drop.classList.remove('drag-over'));
+  drop.addEventListener('drop',e=>{ e.preventDefault(); drop.classList.remove('drag-over'); if(e.dataTransfer.files[0]) handleUpload(e.dataTransfer.files[0],slot); });
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   COMPARE
+══════════════════════════════════════════════════════════════════ */
+document.getElementById('btnCompare').addEventListener('click',()=>{
+  if(!fileA||!fileB){ showErr('Please upload both files first.'); return; }
+  clearAlerts();
+  setLoading(true);
+  document.getElementById('results').classList.remove('show');
+  setTimeout(()=>{
+    try{
+      const res=compareDatasets(fileA.rows,fileB.rows);
+      lastResult=res;
+      // Stats
+      ['Unbilled','Extra','Matched','Mismatch'].forEach((k,i)=>{
+        const v=[res.unbilled.length,res.extraBilled.length,res.matched.length,res.nameMismatch.length][i];
+        document.getElementById('s'+k).textContent=v;
+        document.getElementById('b'+k).textContent=v;
+      });
+      // Tables
+      renderUnbilled(document.getElementById('tbU'),  res.unbilled);
+      renderStd(     document.getElementById('tbE'),  res.extraBilled);
+      renderStd(     document.getElementById('tbM'),  res.matched);
+      renderMismatch(document.getElementById('tbN'),  res.nameMismatch);
+      // Download buttons
+      document.getElementById('btnDlU').disabled=res.unbilled.length===0;
+      document.getElementById('btnDlE').disabled=res.extraBilled.length===0;
+      document.getElementById('btnDlM').disabled=res.matched.length===0;
+      document.getElementById('btnDlN').disabled=res.nameMismatch.length===0;
+      document.getElementById('results').classList.add('show');
+      showOk(`Comparison complete — ${res.matched.length} matched · ${res.unbilled.length} unbilled · ${res.extraBilled.length} extra billed · ${res.nameMismatch.length} name mismatch${res.nameMismatch.length!==1?'es':''} detected.`);
+      document.getElementById('results').scrollIntoView({behavior:'smooth'});
+    } catch(err){
+      console.error('Compare error:',err);
+      showErr('Comparison failed unexpectedly: '+err.message);
+    } finally{
+      setLoading(false);
+    }
+  },60);
+});
+
+/* ══════════════════════════════════════════════════════════════════
+   RESET
+══════════════════════════════════════════════════════════════════ */
+document.getElementById('btnReset').addEventListener('click',()=>{
+  fileA=fileB=null;
+  lastResult={unbilled:[],extraBilled:[],matched:[],nameMismatch:[]};
+  ['inputA','inputB'].forEach(id=>document.getElementById(id).value='');
+  ['infoA','infoB'].forEach(id=>document.getElementById(id).classList.remove('show'));
+  clearAlerts();
+  document.getElementById('results').classList.remove('show');
+  updateCompareBtn();
+  window.scrollTo({top:0,behavior:'smooth'});
+});
+
+/* ══════════════════════════════════════════════════════════════════
+   DOWNLOAD BUTTONS
+══════════════════════════════════════════════════════════════════ */
+document.getElementById('btnDlU').addEventListener('click',()=>exportUnbilled(lastResult.unbilled));
+document.getElementById('btnDlE').addEventListener('click',()=>exportStd(lastResult.extraBilled,'Extra Billed Records'));
+document.getElementById('btnDlM').addEventListener('click',()=>exportStd(lastResult.matched,'Matched Records'));
+document.getElementById('btnDlN').addEventListener('click',()=>exportMismatch(lastResult.nameMismatch));
+
+/* ══════════════════════════════════════════════════════════════════
+   INIT
+══════════════════════════════════════════════════════════════════ */
+setupDrop('dropA','inputA','A');
+setupDrop('dropB','inputB','B');
+console.log('MEDMECS Billing Reconciler v4 ready.');
+</script>
+</body>
+</html>
+HTMLEOF
